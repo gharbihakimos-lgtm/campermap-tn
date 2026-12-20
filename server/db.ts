@@ -6,12 +6,12 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const dataDir = path.join(__dirname, '../data');
+const defaultDataDir = path.join(__dirname, '../data');
+const dbPath = process.env.DATABASE_PATH || path.join(defaultDataDir, 'campermap.sqlite');
+const dataDir = path.dirname(dbPath);
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
-
-const dbPath = path.join(dataDir, 'campermap.sqlite');
 export const db = new Database(dbPath);
 
 // Enable WAL mode for high performance

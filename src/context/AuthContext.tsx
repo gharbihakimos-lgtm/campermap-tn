@@ -7,7 +7,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (payload: { email: string; password: string }) => Promise<void>;
-  loginWithGoogle: (payload: { email: string; name?: string; avatar?: string; googleId?: string }) => Promise<void>;
+  loginWithGoogle: (idToken: string) => Promise<void>;
   register: (payload: { email: string; password: string; name: string; avatar?: string; bio?: string; primary_vehicle?: string }) => Promise<void>;
 
   logout: () => void;
@@ -72,8 +72,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAuthModalOpen(false);
   };
 
-  const loginWithGoogle = async (payload: { email: string; name?: string; avatar?: string; googleId?: string }) => {
-    const res = await api.loginWithGoogle(payload);
+  const loginWithGoogle = async (idToken: string) => {
+    const res = await api.loginWithGoogle(idToken);
     setUser(res.user);
     setStats(res.user.stats);
     await loadUserData();

@@ -278,6 +278,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                 <h4 className="font-bold text-stone-100 text-xs mb-1">2. Données collectées</h4>
                 <ul className="space-y-1 list-disc pl-4">
                   <li><strong>Compte utilisateur :</strong> Nom, adresse email, mot de passe hashé (bcrypt), avatar</li>
+                  <li><strong>Connexion Google :</strong> Adresse email vérifiée, nom, photo de profil et identifiant de compte transmis par Google; le jeton de connexion est vérifié par notre serveur avant la création de session</li>
                   <li><strong>Activité :</strong> Spots ajoutés, avis publiés, statistiques (pas, km, nuits)</li>
                   <li><strong>Géolocalisation :</strong> Coordonnées GPS (en temps réel, traitées uniquement localement dans le navigateur, jamais stockées sur serveur)</li>
                   <li><strong>Préférences :</strong> Langue, favoris, paramètres d'affichage (stockés en localStorage)</li>
@@ -320,7 +321,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               <div className="bg-stone-950 p-3.5 rounded-xl border border-stone-800">
                 <h4 className="font-bold text-stone-100 text-xs mb-1">6. Transferts de données</h4>
                 <p>
-                  Les données sont hébergées sur des serveurs Render Inc. (USA). Ce transfert est encadré par les clauses contractuelles types (CCT) conformément aux exigences du RGPD. Aucune donnée n'est vendue, louée ou partagée avec des tiers à des fins publicitaires.
+                  Les données du compte sont hébergées sur des serveurs Render Inc. (USA). Lors d’une connexion Google, Google fournit les informations de profil autorisées nécessaires à l’authentification. Aucune donnée n'est vendue, louée ou partagée avec des tiers à des fins publicitaires.
                 </p>
               </div>
 

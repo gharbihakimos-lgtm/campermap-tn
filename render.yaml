@@ -12,3 +12,9 @@ services:
         generateValue: true
       - key: PORT
         value: 10000
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: VITE_GOOGLE_WEB_CLIENT_ID
+        sync: false
+      - key: DATABASE_PATH
+        sync: false

@@ -109,17 +109,32 @@ userRouter.post('/logs', authMiddleware, (req: AuthRequest, res: Response) => {
       notes,
       weatherCondition,
       rating
-    } = req.body;
+    } = req.body && typeof req.body === 'object' ? req.body : {};
 
-    if (!spotName || !checkInDate) {
+    if (typeof spotName !== 'string' || !spotName.trim() || spotName.length > 160 ||
+        typeof checkInDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(checkInDate) ||
+        Number.isNaN(Date.parse(`${checkInDate}T00:00:00.000Z`)) ||
+        new Date(`${checkInDate}T00:00:00.000Z`).toISOString().slice(0, 10) !== checkInDate) {
       return res.status(400).json({ error: 'Veuillez renseigner le nom du spot et la date.' });
+    }
+
+    const nights = nightsCount === undefined ? 1 : Number(nightsCount);
+    const km = kmHiked === undefined ? 0 : Number(kmHiked);
+    const steps = stepsCount === undefined ? 0 : Number(stepsCount);
+    const normalizedRating = rating === undefined ? 5 : Number(rating);
+    if (!Number.isInteger(nights) || nights < 1 || nights > 365 ||
+        !Number.isFinite(km) || km < 0 || km > 5000 ||
+        !Number.isInteger(steps) || steps < 0 || steps > 10000000 ||
+        !Number.isInteger(normalizedRating) || normalizedRating < 1 || normalizedRating > 5 ||
+        (spotId !== undefined && (typeof spotId !== 'string' || spotId.length > 100)) ||
+        (spotRegion !== undefined && (typeof spotRegion !== 'string' || spotRegion.length > 120)) ||
+        (notes !== undefined && (typeof notes !== 'string' || notes.length > 3000)) ||
+        (weatherCondition !== undefined && (typeof weatherCondition !== 'string' || weatherCondition.length > 120))) {
+      return res.status(400).json({ error: 'Les valeurs du carnet de bord sont invalides.' });
     }
 
     const logId = `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const now = new Date().toISOString();
-    const nights = parseInt(nightsCount) || 1;
-    const km = parseFloat(kmHiked) || 0;
-    const steps = parseInt(stepsCount) || 0;
 
     const insertLog = db.prepare(`
       INSERT INTO user_logs (
@@ -128,26 +143,9 @@ userRouter.post('/logs', authMiddleware, (req: AuthRequest, res: Response) => {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    insertLog.run(
-      logId,
-      req.userId,
-      spotId || 'custom_spot',
-      spotName,
-      spotRegion || 'Tunisie',
-      checkInDate,
-      nights,
-      km,
-      steps,
-      notes || '',
-      weatherCondition || '☀️ Beau temps',
-      rating || 5,
-      now
-    );
-
-    // Update User Stats
     const updateStats = db.prepare(`
       UPDATE user_stats
-      SET 
+      SET
         total_nights = total_nights + ?,
         total_steps = total_steps + ?,
         total_km = total_km + ?,
@@ -155,25 +153,41 @@ userRouter.post('/logs', authMiddleware, (req: AuthRequest, res: Response) => {
         updated_at = ?
       WHERE user_id = ?
     `);
-
-    updateStats.run(nights, steps, km, now, req.userId);
-
-    const updatedStats = db.prepare('SELECT * FROM user_stats WHERE user_id = ?').get(req.userId) as any;
+    const saveLogAndStats = db.transaction(() => {
+      insertLog.run(
+        logId,
+        req.userId,
+        spotId || 'custom_spot',
+        spotName.trim(),
+        spotRegion || 'Tunisie',
+        checkInDate,
+        nights,
+        km,
+        steps,
+        notes || '',
+        weatherCondition || '☀️ Beau temps',
+        normalizedRating,
+        now
+      );
+      updateStats.run(nights, steps, km, now, req.userId);
+      return db.prepare('SELECT * FROM user_stats WHERE user_id = ?').get(req.userId) as any;
+    });
+    const updatedStats = saveLogAndStats();
 
     return res.status(201).json({
       success: true,
       log: {
         id: logId,
         spotId,
-        spotName,
-        spotRegion,
+        spotName: spotName.trim(),
+        spotRegion: spotRegion || 'Tunisie',
         checkInDate,
         nightsCount: nights,
         kmHiked: km,
         stepsCount: steps,
-        notes,
-        weatherCondition,
-        rating
+        notes: notes || '',
+        weatherCondition: weatherCondition || '☀️ Beau temps',
+        rating: normalizedRating
       },
       stats: {
         totalNights: updatedStats?.total_nights || 0,

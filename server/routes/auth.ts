@@ -1,10 +1,18 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { randomBytes } from 'node:crypto';
+import { OAuth2Client } from 'google-auth-library';
 import { db } from '../db.js';
 
 export const authRouter = Router();
-export const JWT_SECRET = process.env.JWT_SECRET || 'campermap_tn_super_secret_jwt_key_2026';
+const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+const configuredJwtSecret = process.env.JWT_SECRET?.trim();
+if (process.env.NODE_ENV === 'production' && (!configuredJwtSecret || configuredJwtSecret.length < 32)) {
+  throw new Error('JWT_SECRET must be configured with at least 32 characters in production.');
+}
+export const JWT_SECRET = configuredJwtSecret || randomBytes(32).toString('hex');
+const googleOAuthClient = new OAuth2Client();
 
 export interface AuthRequest extends Request {
   userId?: string;
@@ -29,13 +37,18 @@ export function authMiddleware(req: AuthRequest, res: Response, next: () => void
 // Inscription (Register)
 authRouter.post('/register', async (req: Request, res: Response) => {
   try {
-    const { email, password, name, avatar, bio, primary_vehicle } = req.body;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const { email, password, name, avatar, bio, primary_vehicle } = body;
 
-    if (!email || !password || !name) {
+    if (typeof email !== 'string' || !isValidEmail(email.trim()) ||
+        typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 72 ||
+        typeof name !== 'string' || !name.trim() || name.trim().length > 60) {
       return res.status(400).json({ error: 'Veuillez renseigner un email, un mot de passe et un nom/pseudo.' });
     }
 
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email.toLowerCase().trim());
+    const cleanEmail = email.toLowerCase().trim();
+    const cleanName = name.trim();
+    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail);
     if (existing) {
       return res.status(400).json({ error: 'Un compte existe déjà avec cet email.' });
     }
@@ -51,9 +64,9 @@ authRouter.post('/register', async (req: Request, res: Response) => {
 
     insertUser.run(
       userId,
-      email.toLowerCase().trim(),
+      cleanEmail,
       passwordHash,
-      name.trim(),
+      cleanName,
       avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
       bio || 'Passionné d’aventure et de bivouac en Tunisie',
       primary_vehicle || 'car',
@@ -72,8 +85,8 @@ authRouter.post('/register', async (req: Request, res: Response) => {
       token,
       user: {
         id: userId,
-        email: email.toLowerCase().trim(),
-        name: name.trim(),
+        email: cleanEmail,
+        name: cleanName,
         avatar: avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
         bio: bio || 'Passionné d’aventure et de bivouac en Tunisie',
         primaryVehicle: primary_vehicle || 'car',
@@ -96,9 +109,11 @@ authRouter.post('/register', async (req: Request, res: Response) => {
 // Connexion (Login)
 authRouter.post('/login', async (req: Request, res: Response) => {
   try {
-    const { email, password } = req.body;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const { email, password } = body;
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || !isValidEmail(email.trim()) ||
+        typeof password !== 'string' || !password.length || Buffer.byteLength(password, 'utf8') > 72) {
       return res.status(400).json({ error: 'Veuillez saisir votre email et votre mot de passe.' });
     }
 
@@ -140,59 +155,69 @@ authRouter.post('/login', async (req: Request, res: Response) => {
   }
 });
 
-// Connexion / Inscription Google (OAuth)
+// Google sign-in: accept only an ID token issued for this app and verified by Google.
 authRouter.post('/google', async (req: Request, res: Response) => {
+  const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  if (!googleClientId) {
+    return res.status(503).json({ error: 'La connexion Google n’est pas encore configurée.' });
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body as { idToken?: unknown } : {};
+  const { idToken } = body;
+  if (typeof idToken !== 'string' || idToken.length < 20 || idToken.length > 10000) {
+    return res.status(400).json({ error: 'Jeton Google manquant ou invalide.' });
+  }
+
+  let googleUser: {
+    sub: string;
+    email?: string;
+    email_verified?: boolean;
+    name?: string;
+    picture?: string;
+  } | undefined;
   try {
-    const { email, name, avatar, googleId } = req.body;
+    const ticket = await googleOAuthClient.verifyIdToken({ idToken, audience: googleClientId });
+    googleUser = ticket.getPayload();
+  } catch (error) {
+    console.warn('Google ID token verification failed:', error);
+    return res.status(401).json({ error: 'Le jeton Google est invalide ou expiré.' });
+  }
+  if (!googleUser?.sub || !googleUser.email || googleUser.email_verified !== true) {
+    return res.status(401).json({ error: 'Le compte Google n’a pas pu être vérifié.' });
+  }
 
-    if (!email) {
-      return res.status(400).json({ error: 'Email Google requis.' });
-    }
-
-    const cleanEmail = email.toLowerCase().trim();
-    let user = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail) as any;
+  try {
+    const email = googleUser.email.toLowerCase().trim();
+    let user = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as any;
     const now = new Date().toISOString();
-
     if (!user) {
-      const userId = `user_google_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const randomPasswordHash = await bcrypt.hash(`google_${googleId || Date.now()}_secret`, 10);
-      
-      const insertUser = db.prepare(`
-        INSERT INTO users (id, email, password_hash, name, avatar, bio, primary_vehicle, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-
-      insertUser.run(
-        userId,
-        cleanEmail,
-        randomPasswordHash,
-        name ? name.trim() : cleanEmail.split('@')[0],
-        avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-        'Campeur et explorateur Google',
-        'car',
-        now
-      );
-
-      const insertStats = db.prepare(`
-        INSERT INTO user_stats (user_id, total_nights, total_steps, total_km, total_elevation, spots_explored, updated_at)
-        VALUES (?, 0, 0, 0, 0, 0, ?)
-      `);
-      insertStats.run(userId, now);
-
-      user = {
-        id: userId,
-        email: cleanEmail,
-        name: name ? name.trim() : cleanEmail.split('@')[0],
-        avatar: avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-        bio: 'Campeur et explorateur Google',
-        primary_vehicle: 'car',
-        created_at: now
-      };
+      const userId = `user_google_${randomBytes(12).toString('hex')}`;
+      const randomPasswordHash = await bcrypt.hash(randomBytes(32).toString('hex'), 10);
+      const createGoogleUser = db.transaction(() => {
+        db.prepare(`
+          INSERT INTO users (id, email, password_hash, name, avatar, bio, primary_vehicle, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          userId,
+          email,
+          randomPasswordHash,
+          googleUser.name?.trim().slice(0, 60) || email.split('@')[0],
+          googleUser.picture || null,
+          'Campeur et explorateur Google',
+          'car',
+          now
+        );
+        db.prepare(`
+          INSERT INTO user_stats (user_id, total_nights, total_steps, total_km, total_elevation, spots_explored, updated_at)
+          VALUES (?, 0, 0, 0, 0, 0, ?)
+        `).run(userId, now);
+      });
+      createGoogleUser();
+      user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
     }
 
     const stats = db.prepare('SELECT * FROM user_stats WHERE user_id = ?').get(user.id) as any;
     const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '30d' });
-
     return res.json({
       token,
       user: {
@@ -213,7 +238,7 @@ authRouter.post('/google', async (req: Request, res: Response) => {
       }
     });
   } catch (error) {
-    console.error('Google login error:', error);
+    console.error('Google sign-in failed:', error);
     return res.status(500).json({ error: 'Erreur lors de la connexion Google.' });
   }
 });

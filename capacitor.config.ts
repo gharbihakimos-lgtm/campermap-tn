@@ -23,6 +23,14 @@ const config: CapacitorConfig = {
     },
     Geolocation: {
       // High accuracy GPS enabled for wild spots tracking
+    },
+    SocialLogin: {
+      providers: {
+        google: true,
+        facebook: false,
+        apple: false,
+        twitter: false
+      }
     }
   }
 };

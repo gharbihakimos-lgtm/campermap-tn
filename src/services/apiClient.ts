@@ -68,42 +68,22 @@ class ApiClient {
     return res;
   }
 
-  public async loginWithGoogle(payload: { email: string; name?: string; avatar?: string; googleId?: string }) {
-    try {
-      const res = await this.request<{ token: string; user: CamperUser }>('/auth/google', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-      this.setToken(res.token);
-      localStorage.setItem('campermap_user_data', JSON.stringify(res.user));
-      return res;
-    } catch {
-      // Offline fallback mock user
-      const mockUser: CamperUser = {
-        id: `user_google_${Date.now()}`,
-        email: payload.email,
-        name: payload.name || payload.email.split('@')[0],
-        avatar: payload.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-        bio: 'Campeur connecté avec Google',
-        primaryVehicle: 'car',
-        createdAt: new Date().toISOString(),
-        stats: {
-          totalNights: 0,
-          totalSteps: 0,
-          totalKm: 0,
-          totalElevation: 0,
-          spotsExplored: 0
-        }
-      };
-      this.setToken('mock_google_token');
-      localStorage.setItem('campermap_user_data', JSON.stringify(mockUser));
-      return { token: 'mock_google_token', user: mockUser };
-    }
+  public async loginWithGoogle(idToken: string) {
+    const res = await this.request<{ token: string; user: CamperUser }>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ idToken })
+    });
+    this.setToken(res.token);
+    localStorage.setItem('campermap_user_data', JSON.stringify(res.user));
+    return res;
   }
-
 
   public async getMe(): Promise<CamperUser | null> {
     if (!this.token) return null;
+    if (this.token === 'mock_google_token') {
+      this.logout();
+      return null;
+    }
     try {
       const user = await this.request<CamperUser>('/auth/me');
       localStorage.setItem('campermap_user_data', JSON.stringify(user));
