@@ -63,9 +63,9 @@ export const CampingMap: React.FC<CampingMapProps> = ({
     }).addTo(map);
 
     // Tile Layers
-    const streetsTile = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    const streetsTile = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      subdomains: 'abcd'
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
     });
 
     streetsTile.addTo(map);
@@ -111,10 +111,9 @@ export const CampingMap: React.FC<CampingMapProps> = ({
         attribution: 'OpenTopoMap'
       });
     } else {
-      newTile = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      newTile = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        subdomains: 'abcd',
-        attribution: 'CartoDB'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
       });
     }
 

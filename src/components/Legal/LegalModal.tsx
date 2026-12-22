@@ -119,7 +119,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                 <h4 className="font-bold text-stone-100 text-xs mb-1">Données Cartographiques</h4>
                 <ul className="space-y-1">
                   <li><strong>Fond de carte :</strong> © OpenStreetMap contributors — Licence ODbL</li>
-                  <li><strong>Tuiles :</strong> © CartoDB / CARTO — CC BY 3.0</li>
+                  <li><strong>Tuiles :</strong> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap contributors</a></li>
                   <li><strong>Icônes :</strong> Lucide Icons — ISC License</li>
                   <li><strong>Données météo :</strong> Open-Meteo API — CC BY 4.0</li>
                 </ul>
