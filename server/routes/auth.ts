@@ -274,3 +274,21 @@ authRouter.get('/me', authMiddleware, (req: AuthRequest, res: Response) => {
     return res.status(500).json({ error: 'Erreur lors de la récupération du profil.' });
   }
 });
+
+authRouter.delete('/me', authMiddleware, (req: AuthRequest, res: Response) => {
+  try {
+    const removeAccount = db.transaction((userId: string) => {
+      db.prepare('DELETE FROM custom_spots WHERE user_id = ?').run(userId);
+      db.prepare('DELETE FROM user_favorites WHERE user_id = ?').run(userId);
+      db.prepare('DELETE FROM user_logs WHERE user_id = ?').run(userId);
+      db.prepare('DELETE FROM user_stats WHERE user_id = ?').run(userId);
+      return db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    });
+    const result = removeAccount(req.userId!);
+    if (!result.changes) return res.status(404).json({ error: 'Compte introuvable.' });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Account deletion failed:', error);
+    return res.status(500).json({ error: 'La suppression du compte a échoué.' });
+  }
+});

@@ -95,6 +95,11 @@ class ApiClient {
     }
   }
 
+  public async deleteAccount(): Promise<void> {
+    await this.request('/auth/me', { method: 'DELETE' });
+    this.logout();
+  }
+
   public logout() {
     this.setToken(null);
     localStorage.removeItem('campermap_user_data');

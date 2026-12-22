@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { 
   X, 
   Settings, 
@@ -18,6 +19,8 @@ interface SettingsModalProps {
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
+  const { user, logout } = useAuth();
+  const [deleteError, setDeleteError] = useState('');
   const [distanceUnit, setDistanceUnit] = useState<'km' | 'mi'>(() => {
     return (localStorage.getItem('campermap_setting_unit') as any) || 'km';
   });
@@ -64,6 +67,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     setTimeout(() => setPrecacheSuccess(false), 4000);
   };
 
+  const handleDeleteAccount = async () => {
+    if (!window.confirm('Supprimer définitivement votre compte et les données associées ? Cette action est irréversible.')) return;
+    setDeleteError('');
+    try {
+      await (await import('../../services/apiClient')).api.deleteAccount();
+      logout();
+      onClose();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'La suppression a échoué.');
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
@@ -86,6 +101,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
               <p className="text-xs text-stone-400">Personnalisez votre expérience d'exploration outdoor</p>
             </div>
           </div>
+
+          {user && (
+            <div className="bg-red-950/30 p-4 rounded-xl border border-red-900/70 space-y-2">
+              <h3 className="font-bold text-red-300 text-xs">Suppression du compte</h3>
+              <p className="text-[11px] text-stone-400">Supprime votre compte CamperMap TN et ses données associées.</p>
+              {deleteError && <p role="alert" className="text-xs text-red-300">{deleteError}</p>}
+              <button type="button" onClick={handleDeleteAccount} className="px-3 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-white font-semibold text-xs">Supprimer mon compte</button>
+            </div>
+          )}
           <button
             onClick={onClose}
             className="p-2.5 rounded-lg bg-stone-800 text-stone-400 hover:text-white"

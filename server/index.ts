@@ -106,6 +106,9 @@ app.post('/api/spots', authMiddleware, (req: AuthRequest, res) => {
 
 // Serve frontend static build in production
 const distPath = path.join(__dirname, '../dist');
+app.get('/delete-account', (_req, res) => {
+  res.type('html').send(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suppression de compte CamperMap TN</title><body style="font:16px system-ui;max-width:680px;margin:3rem auto;padding:0 1rem;color:#292524"><h1>Suppression de compte CamperMap TN</h1><p>Si vous pouvez vous connecter, ouvrez les réglages de l’application et choisissez « Supprimer mon compte ».</p><p>Si vous ne pouvez pas vous connecter, envoyez une demande depuis l’adresse e-mail associée au compte à <a href="mailto:contactcampermaptn@gmail.com?subject=Suppression%20de%20compte%20CamperMap%20TN">contactcampermaptn@gmail.com</a>. Indiquez l’adresse e-mail du compte à supprimer. Nous vérifierons la demande et supprimerons le compte et les données associées.</p></body></html>`);
+});
 if (fs.existsSync(distPath)) {
   app.use(express.static(distPath));
   app.use((_req, res) => {
