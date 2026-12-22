@@ -24,7 +24,7 @@ export async function getGoogleIdToken(): Promise<string> {
 
   const { result } = await SocialLogin.login({
     provider: 'google',
-    options: { scopes: ['email', 'profile'] }
+    options: {}
   });
   if (result.responseType !== 'online' || !result.idToken) {
     throw new Error('Google n’a pas fourni de jeton de connexion valide.');
