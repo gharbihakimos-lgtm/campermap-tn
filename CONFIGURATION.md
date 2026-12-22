@@ -15,3 +15,7 @@ The API uses `DATABASE_PATH` when set and otherwise stores SQLite under the proj
 ## Android release signing
 
 Set `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` in the release build environment. The Gradle file no longer contains signing credentials.
+
+## Android hosted interface
+
+Set `CAPACITOR_SERVER_URL=https://campermap-tn.onrender.com` when syncing/building Android to load the interface from the deployed site. Web interface changes then appear without a Play Store update. This requires an internet connection and the Render service to be awake. Leave the variable unset for a bundled, offline-capable interface.

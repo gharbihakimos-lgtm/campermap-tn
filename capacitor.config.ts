@@ -6,7 +6,13 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     androidScheme: 'https',
-    cleartext: true
+    cleartext: false,
+    ...(process.env.CAPACITOR_SERVER_URL
+      ? {
+          url: process.env.CAPACITOR_SERVER_URL,
+          allowNavigation: ['campermap-tn.onrender.com']
+        }
+      : {})
   },
   plugins: {
     StatusBar: {
