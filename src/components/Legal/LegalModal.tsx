@@ -94,7 +94,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   <li><strong>Nom :</strong> CamperMap TN</li>
                   <li><strong>Type :</strong> Application web communautaire — cartographie outdoor</li>
                   <li><strong>Responsable de la publication :</strong> Gharbi Hakim</li>
-                  <li><strong>Contact :</strong> contact@campermap.tn</li>
+                  <li><strong>Contact :</strong> contactcampermaptn@gmail.com</li>
                   <li><strong>Pays :</strong> Tunisie 🇹🇳</li>
                 </ul>
               </div>
@@ -270,7 +270,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                 <h4 className="font-bold text-stone-100 text-xs mb-1">1. Responsable du traitement</h4>
                 <p>
                   Gharbi Hakim — CamperMap TN<br />
-                  Contact : contact@campermap.tn
+                  Contact : contactcampermaptn@gmail.com
                 </p>
               </div>
 
@@ -314,7 +314,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   <li><strong>Droit d'opposition :</strong> S'opposer au traitement de vos données</li>
                 </ul>
                 <p className="mt-2 text-stone-400">
-                  Pour exercer ces droits, contactez : <strong className="text-amber-400">contact@campermap.tn</strong>
+                  Pour exercer ces droits, contactez : <strong className="text-amber-400">contactcampermaptn@gmail.com</strong>
                 </p>
               </div>
 

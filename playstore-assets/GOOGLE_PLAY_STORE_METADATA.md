@@ -120,5 +120,5 @@ Téléchargez CamperMap TN et partez à l'aventure tunisienne en toute sérénit
 - **URL de la politique de confidentialité** : `https://campermap-tn.onrender.com`
 - **Coordonnées de l'éditeur** :
   - Nom : Gharbi Hakim
-  - Email : `contact@campermap.tn`
+  - Email : `contactcampermaptn@gmail.com`
   - Pays : Tunisie
