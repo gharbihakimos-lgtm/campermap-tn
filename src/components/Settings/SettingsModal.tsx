@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { 
   X, 
   Settings, 
@@ -33,6 +35,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   const [cachedTilesCount, setCachedTilesCount] = useState(142);
   const [cacheCleared, setCacheCleared] = useState(false);
   const [precacheSuccess, setPrecacheSuccess] = useState(false);
+  const [reminderEnabled, setReminderEnabled] = useState(() => localStorage.getItem('campermap_reminder_enabled') === 'true');
+  const [reminderTime, setReminderTime] = useState(() => localStorage.getItem('campermap_reminder_time') || '18:00');
+  const [reminderMessage, setReminderMessage] = useState('');
 
   useEffect(() => {
     localStorage.setItem('campermap_setting_unit', distanceUnit);
@@ -65,6 +70,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     setPrecacheSuccess(true);
     setCachedTilesCount(prev => prev + 350);
     setTimeout(() => setPrecacheSuccess(false), 4000);
+  };
+
+  const saveReminder = async (enabled: boolean, time = reminderTime) => {
+    setReminderMessage('');
+    if (!Capacitor.isNativePlatform()) {
+      setReminderMessage('Les rappels sont disponibles dans l’application Android.');
+      return;
+    }
+    try {
+      if (!enabled) {
+        await LocalNotifications.cancel({ notifications: [{ id: 7401 }] });
+        localStorage.setItem('campermap_reminder_enabled', 'false');
+        setReminderEnabled(false);
+        return;
+      }
+      const permissions = await LocalNotifications.checkPermissions();
+      const permission = permissions.display === 'granted' ? permissions : await LocalNotifications.requestPermissions();
+      if (permission.display !== 'granted') {
+        setReminderEnabled(false);
+        setReminderMessage('Autorise les notifications dans Android pour activer le rappel.');
+        return;
+      }
+      const [hour, minute] = time.split(':').map(Number);
+      await LocalNotifications.cancel({ notifications: [{ id: 7401 }] });
+      await LocalNotifications.schedule({ notifications: [{
+        id: 7401,
+        title: 'CamperMap TN',
+        body: 'Une sortie ou un bivouac en Tunisie bientôt ? Prépare ton aventure avec CamperMap TN.',
+        schedule: { on: { hour, minute }, every: 'day', allowWhileIdle: true },
+        extra: { type: 'daily-reminder' }
+      }] });
+      localStorage.setItem('campermap_reminder_enabled', 'true');
+      localStorage.setItem('campermap_reminder_time', time);
+      setReminderEnabled(true);
+      setReminderMessage(`Rappel quotidien programmé à ${time}.`);
+    } catch (error) {
+      setReminderMessage(error instanceof Error ? error.message : 'Impossible de programmer le rappel.');
+    }
   };
 
   const handleDeleteAccount = async () => {
@@ -152,6 +195,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 </button>
               </div>
             </div>
+          </div>
+
+          {/* Section Sécurité & Alertes */}
+          <div className="bg-stone-950 p-4 rounded-xl border border-stone-800 space-y-3">
+            <h3 className="font-bold text-stone-200 text-[11px]">Rappel quotidien</h3>
+            <p className="text-[11px] text-stone-400">Choisis si CamperMap TN te rappelle chaque jour de préparer une sortie.</p>
+            <div className="flex items-center gap-3">
+              <input aria-label="Heure du rappel" type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} className="bg-stone-900 border border-stone-700 rounded-lg px-3 py-2 text-sm" />
+              <button type="button" onClick={() => void saveReminder(!reminderEnabled)} className={`px-3 py-2 rounded-lg text-xs font-semibold ${reminderEnabled ? 'bg-emerald-700 text-white' : 'bg-stone-800 text-stone-200'}`}>{reminderEnabled ? 'Désactiver' : 'Activer'}</button>
+            </div>
+            {reminderMessage && <p role="status" className="text-[11px] text-amber-300">{reminderMessage}</p>}
           </div>
 
           {/* Section Sécurité & Alertes */}
