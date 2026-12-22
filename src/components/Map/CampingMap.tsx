@@ -22,6 +22,14 @@ interface CampingMapProps {
 
 type MapLayerType = 'streets' | 'satellite' | 'topo';
 
+const cartoBasemapKey = import.meta.env.VITE_CARTO_BASEMAP_API_KEY?.trim();
+const streetsTileUrl = cartoBasemapKey
+  ? `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoBasemapKey)}`
+  : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const streetsTileAttribution = cartoBasemapKey
+  ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> &copy; CARTO'
+  : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+
 export const CampingMap: React.FC<CampingMapProps> = ({
   spots,
   selectedSpot,
@@ -63,9 +71,10 @@ export const CampingMap: React.FC<CampingMapProps> = ({
     }).addTo(map);
 
     // Tile Layers
-    const streetsTile = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const streetsTile = L.tileLayer(streetsTileUrl, {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+      subdomains: 'abcd',
+      attribution: streetsTileAttribution
     });
 
     streetsTile.addTo(map);
@@ -111,9 +120,10 @@ export const CampingMap: React.FC<CampingMapProps> = ({
         attribution: 'OpenTopoMap'
       });
     } else {
-      newTile = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      newTile = L.tileLayer(streetsTileUrl, {
         maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+        subdomains: cartoBasemapKey ? 'abcd' : undefined,
+        attribution: streetsTileAttribution
       });
     }
 
