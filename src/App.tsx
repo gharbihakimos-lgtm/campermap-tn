@@ -243,6 +243,7 @@ function CamperMapApp() {
         onOpenSideMenu={() => setIsSideMenuOpen(true)}
         onOpenSOSModal={() => setIsSOSModalOpen(true)}
         onOpenChecklistModal={() => setIsChecklistModalOpen(true)}
+        onOpenSettings={() => setIsSettingsOpen(true)}
         viewMode={viewMode}
         setViewMode={setViewMode}
         totalSpotsCount={spots.length}
