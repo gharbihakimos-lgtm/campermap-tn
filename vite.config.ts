@@ -49,6 +49,20 @@ export default defineConfig({
             }
           },
           {
+            urlPattern: /^https:\/\/tile\.openstreetmap\.org\/.*$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'osm-tiles-cache',
+              expiration: {
+                maxEntries: 1000,
+                maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
+          {
             urlPattern: /^https:\/\/images\.unsplash\.com\/.*$/,
             handler: 'CacheFirst',
             options: {
@@ -56,6 +70,21 @@ export default defineConfig({
               expiration: {
                 maxEntries: 150,
                 maxAgeSeconds: 60 * 60 * 24 * 30
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
+          {
+            urlPattern: /\/api\/spots$/,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'campermap-api-cache',
+              networkTimeoutSeconds: 4,
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 60 * 60 * 24 * 14
               },
               cacheableResponse: {
                 statuses: [0, 200]

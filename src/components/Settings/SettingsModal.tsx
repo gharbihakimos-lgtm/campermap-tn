@@ -11,8 +11,16 @@ import {
   DownloadCloud, 
   CheckCircle2,
   Sliders,
-  Bell
+  Bell,
+  Loader2
 } from 'lucide-react';
+import {
+  clearOfflinePack,
+  downloadOfflinePack,
+  getOfflineCacheStats,
+  type OfflinePackMeta,
+  type OfflineProgress
+} from '../../utils/offlinePack';
 
 
 interface SettingsModalProps {
@@ -32,12 +40,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   const [ecoMode, setEcoMode] = useState<boolean>(() => {
     return localStorage.getItem('campermap_setting_eco_mode') === 'true';
   });
-  const [cachedTilesCount, setCachedTilesCount] = useState(142);
+  const [cachedTilesCount, setCachedTilesCount] = useState(0);
+  const [cachedImagesCount, setCachedImagesCount] = useState(0);
+  const [offlineMeta, setOfflineMeta] = useState<OfflinePackMeta | null>(null);
+  const [offlineProgress, setOfflineProgress] = useState<OfflineProgress | null>(null);
+  const [isDownloadingOffline, setIsDownloadingOffline] = useState(false);
+  const [offlineError, setOfflineError] = useState('');
   const [cacheCleared, setCacheCleared] = useState(false);
   const [precacheSuccess, setPrecacheSuccess] = useState(false);
   const [reminderEnabled, setReminderEnabled] = useState(() => localStorage.getItem('campermap_reminder_enabled') === 'true');
   const [reminderTime, setReminderTime] = useState(() => localStorage.getItem('campermap_reminder_time') || '18:00');
   const [reminderMessage, setReminderMessage] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void getOfflineCacheStats().then((stats) => {
+      if (!active) return;
+      setCachedTilesCount(stats.tilesCount);
+      setCachedImagesCount(stats.imagesCount);
+      setOfflineMeta(stats.meta);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     localStorage.setItem('campermap_setting_unit', distanceUnit);
@@ -53,23 +80,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
 
   if (!isOpen) return null;
 
-  const handleClearCache = () => {
-    if (window.caches) {
-      caches.keys().then((names) => {
-        for (const name of names) {
-          caches.delete(name);
-        }
-      });
+  const handleClearCache = async () => {
+    setOfflineError('');
+    setPrecacheSuccess(false);
+    setOfflineProgress(null);
+    try {
+      await clearOfflinePack();
+      setCachedTilesCount(0);
+      setCachedImagesCount(0);
+      setOfflineMeta(null);
+      setCacheCleared(true);
+      setTimeout(() => setCacheCleared(false), 3000);
+    } catch (error) {
+      setOfflineError(error instanceof Error ? error.message : 'Impossible de vider le cache hors-ligne.');
     }
-    setCachedTilesCount(0);
-    setCacheCleared(true);
-    setTimeout(() => setCacheCleared(false), 3000);
   };
 
-  const handlePrecacheAll = () => {
-    setPrecacheSuccess(true);
-    setCachedTilesCount(prev => prev + 350);
-    setTimeout(() => setPrecacheSuccess(false), 4000);
+  const handlePrecacheAll = async () => {
+    if (isDownloadingOffline) return;
+    setOfflineError('');
+    setPrecacheSuccess(false);
+    setIsDownloadingOffline(true);
+    try {
+      const meta = await downloadOfflinePack((progress) => {
+        setOfflineProgress(progress);
+      });
+      const stats = await getOfflineCacheStats();
+      setCachedTilesCount(stats.tilesCount);
+      setCachedImagesCount(stats.imagesCount);
+      setOfflineMeta(meta);
+      setPrecacheSuccess(true);
+      setTimeout(() => setPrecacheSuccess(false), 5000);
+    } catch (error) {
+      setOfflineError(error instanceof Error ? error.message : 'Échec du téléchargement hors-ligne.');
+    } finally {
+      setIsDownloadingOffline(false);
+    }
   };
 
   const saveReminder = async (enabled: boolean, time = reminderTime) => {
@@ -145,14 +191,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
             </div>
           </div>
 
-          {user && (
-            <div className="bg-red-950/30 p-4 rounded-xl border border-red-900/70 space-y-2">
-              <h3 className="font-bold text-red-300 text-xs">Suppression du compte</h3>
-              <p className="text-[11px] text-stone-400">Supprime votre compte CamperMap TN et ses données associées.</p>
-              {deleteError && <p role="alert" className="text-xs text-red-300">{deleteError}</p>}
-              <button type="button" onClick={handleDeleteAccount} className="px-3 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-white font-semibold text-xs">Supprimer mon compte</button>
-            </div>
-          )}
           <button
             onClick={onClose}
             className="p-2.5 rounded-lg bg-stone-800 text-stone-400 hover:text-white"
@@ -261,38 +299,86 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
 
           {/* Section Stockage & Cache Hors-ligne */}
           <div className="bg-stone-950 p-4 rounded-xl border border-stone-800 space-y-3">
-            <h3 className="font-bold text-stone-200 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-              <HardDrive className="w-4 h-4 text-orange-400" />
-              <span>Stockage Local & Cartes Hors-Ligne</span>
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-stone-200 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                <HardDrive className="w-4 h-4 text-orange-400" />
+                <span>Stockage Local & Cartes Hors-Ligne</span>
+              </h3>
+              {offlineMeta && (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-700 text-[10px] font-bold text-emerald-300">
+                  Hors-ligne prêt
+                </span>
+              )}
+            </div>
             <p className="text-[11px] text-stone-400">
-              Actuellement <span className="font-bold text-amber-400">{cachedTilesCount} éléments</span> (tuiles de cartes, photos et données de spots) sont enregistrés sur votre appareil pour consultation sans réseau.
+              Actuellement <span className="font-bold text-amber-400">{cachedTilesCount} tuiles</span> et{' '}
+              <span className="font-bold text-amber-400">{cachedImagesCount} photos</span> sont enregistrées sur votre appareil pour consultation sans réseau.
+              {offlineMeta && (
+                <span className="block mt-1 text-stone-500">
+                  Dernier téléchargement : {new Date(offlineMeta.downloadedAt).toLocaleDateString('fr-FR')} ({offlineMeta.spotsCount} spots).
+                </span>
+              )}
             </p>
+
+            {isDownloadingOffline && offlineProgress && (
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between text-[11px] text-stone-300">
+                  <span>{offlineProgress.label}</span>
+                  <span className="font-mono text-amber-400">{offlineProgress.percent}%</span>
+                </div>
+                <div className="w-full h-2 bg-stone-800 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-200"
+                    style={{ width: `${offlineProgress.percent}%` }}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
-                onClick={handlePrecacheAll}
-                className="p-2.5 rounded-xl bg-stone-900 border border-stone-700 hover:border-emerald-500 text-emerald-300 font-semibold flex items-center justify-center gap-2 transition-all"
+                onClick={() => void handlePrecacheAll()}
+                disabled={isDownloadingOffline}
+                className="p-2.5 rounded-xl bg-stone-900 border border-stone-700 hover:border-emerald-500 disabled:opacity-60 text-emerald-300 font-semibold flex items-center justify-center gap-2 transition-all"
               >
-                <DownloadCloud className="w-4 h-4" />
-                <span>Pré-télécharger toute la Tunisie</span>
+                {isDownloadingOffline ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <DownloadCloud className="w-4 h-4" />
+                )}
+                <span>
+                  {isDownloadingOffline
+                    ? 'Téléchargement…'
+                    : offlineMeta
+                      ? 'Mettre à jour le pack hors-ligne'
+                      : 'Télécharger pour hors-ligne'}
+                </span>
               </button>
 
               <button
                 type="button"
-                onClick={handleClearCache}
-                className="p-2.5 rounded-xl bg-stone-900 border border-stone-700 hover:border-red-500 text-red-300 font-semibold flex items-center justify-center gap-2 transition-all"
+                onClick={() => void handleClearCache()}
+                disabled={isDownloadingOffline}
+                className="p-2.5 rounded-xl bg-stone-900 border border-stone-700 hover:border-red-500 disabled:opacity-60 text-red-300 font-semibold flex items-center justify-center gap-2 transition-all"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>Vider le cache hors-ligne</span>
               </button>
             </div>
 
-            {precacheSuccess && (
+            {offlineError && (
+              <div role="alert" className="p-2 rounded-lg bg-red-950 border border-red-800 text-[11px] text-red-300">
+                {offlineError}
+              </div>
+            )}
+
+            {precacheSuccess && offlineMeta && (
               <div className="p-2 rounded-lg bg-emerald-950 border border-emerald-800 text-[11px] text-emerald-300 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Cartes de Tunisie téléchargées avec succès pour le mode hors-ligne !</span>
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  Pack hors-ligne enregistré : {offlineMeta.spotsCount} spots, {offlineMeta.tilesCount} tuiles et {offlineMeta.imagesCount} photos.
+                </span>
               </div>
             )}
 
@@ -303,6 +389,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
               </div>
             )}
           </div>
+
+          {user && (
+            <div className="bg-red-950/30 p-4 rounded-xl border border-red-900/70 space-y-2">
+              <h3 className="font-bold text-red-300 text-xs">Suppression du compte</h3>
+              <p className="text-[11px] text-stone-400">Supprime votre compte CamperMap TN et ses données associées.</p>
+              {deleteError && <p role="alert" className="text-xs text-red-300">{deleteError}</p>}
+              <button type="button" onClick={handleDeleteAccount} className="px-3 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-white font-semibold text-xs">Supprimer mon compte</button>
+            </div>
+          )}
 
         </div>
 

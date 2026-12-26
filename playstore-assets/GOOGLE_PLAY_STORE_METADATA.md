@@ -20,8 +20,8 @@ Ces empreintes sont requises dans la **Google Play Console** (section *Intégrit
 
 - **Nom du fichier Keystore** : `campermap-release.jks`
 - **Alias de la clé** : `campermap-release-key`
-- **Mot de passe du Keystore** : `CamperMap2026TN!`
-- **Mot de passe de la clé** : `CamperMap2026TN!`
+- **Mot de passe du Keystore** : *(à renseigner via la variable d'environnement `ANDROID_KEYSTORE_PASSWORD` — ne pas stocker en clair)*
+- **Mot de passe de la clé** : *(à renseigner via la variable d'environnement `ANDROID_KEY_PASSWORD` — ne pas stocker en clair)*
 - **Algorithme** : RSA 2048-bit (SHA384withRSA)
 - **Validité** : Jusqu'au **5 janvier 2054** (10 000 jours)
 
